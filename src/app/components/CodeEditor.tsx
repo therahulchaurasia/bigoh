@@ -1,83 +1,78 @@
 "use client"
 
-import React, { useState } from "react"
 import Editor from "@monaco-editor/react"
+import { useState } from "react"
+import ComplexityCard from "./ComplexityCard"
+import EditorHeader from "./EditorHeader"
 
-// The languages we want to support in the dropdown
-const LANGUAGES = [
-  { label: "Python", value: "python" },
-  { label: "JavaScript", value: "javascript" },
-  { label: "Java", value: "java" },
-  { label: "C++", value: "cpp" },
-]
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"
 
 const CodeEditor = () => {
-  // State for the editor
-  const [language, setLanguage] = useState("python")
+  // --- STATE ---
+  const [language, setLanguage] = useState("javascript")
   const [code, setCode] = useState("// Write your code here...")
 
-  // State for the results
+  // Results State
   const [timeComplexity, setTimeComplexity] = useState<string | null>(null)
+  const [timeReason, setTimeReason] = useState<string | null>(null) // Prepared for when you add it
   const [spaceComplexity, setSpaceComplexity] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
+  // --- HANDLERS ---
   const handleEditorChange = (value: string | undefined) => {
     setCode(value || "")
   }
 
-  const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setLanguage(e.target.value)
-    // Optional: Reset code template when language changes?
-    // For now, we leave the code as is so they don't lose work.
-  }
-
   const handleAnalyze = async () => {
+    console.log("Analyzing code:", code)
     setLoading(true)
-    // Simulating an API call for now to show the UI state
-    setTimeout(() => {
-      setTimeComplexity("O(N)")
+
+    // Reset
+    setTimeComplexity(null)
+    setTimeReason(null)
+    setSpaceComplexity(null)
+
+    try {
+      const response = await fetch(`${API_URL}/api/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: code }),
+      })
+
+      if (!response.ok) throw new Error("Failed to connect")
+
+      const data = await response.json()
+
+      // Update State
+      setTimeComplexity(data.time_complexity || data.complexity)
+      setTimeReason(data.time_reason) // If backend sends it
+
+      // Keeping Space simple for now as requested
       setSpaceComplexity("O(1)")
+    } catch (error) {
+      console.error(error)
+      alert("Error analyzing code. Is the backend running?")
+    } finally {
       setLoading(false)
-    }, 1000)
+    }
   }
 
+  // --- RENDER ---
   return (
     <div className="w-full max-w-4xl mx-auto space-y-6">
-      {/* 1. Header: Language & Action */}
-      <div className="flex items-center justify-between bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-        <div className="flex items-center space-x-4">
-          <label className="text-sm font-medium ">Language:</label>
-          <select
-            value={language}
-            onChange={handleLanguageChange}
-            className="block w-40 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md border bg-gray-50"
-          >
-            {LANGUAGES.map((lang) => (
-              <option key={lang.value} value={lang.value}>
-                {lang.label}
-              </option>
-            ))}
-          </select>
-        </div>
+      {/* 1. Header Component */}
+      <EditorHeader
+        language={language}
+        setLanguage={setLanguage}
+        onAnalyze={handleAnalyze}
+        loading={loading}
+      />
 
-        <button
-          onClick={handleAnalyze}
-          disabled={loading}
-          className={`px-6 py-2 rounded-md font-semibold text-white transition-colors ${
-            loading
-              ? "bg-blue-400 cursor-not-allowed"
-              : "bg-blue-600 hover:bg-blue-700"
-          }`}
-        >
-          {loading ? "Analyzing..." : "Analyze Complexity"}
-        </button>
-      </div>
-
-      {/* 2. The Editor */}
-      <div className="h-[400px] border border-gray-300 rounded-lg overflow-hidden shadow-sm">
+      {/* 2. Editor Area */}
+      <div className="h-100 border border-gray-300 rounded-lg overflow-hidden shadow-sm">
         <Editor
           height="100%"
-          language={language} // <--- This dynamically updates syntax highlighting
+          language={language}
           value={code}
           theme="light"
           onChange={handleEditorChange}
@@ -90,41 +85,21 @@ const CodeEditor = () => {
         />
       </div>
 
-      {/* 3. Results Section (The Two Boxes) */}
+      {/* 3. Results Component (Reused!) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Time Complexity Box */}
-        <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm flex flex-col items-center justify-center min-h-[150px]">
-          <h3 className="text-gray-500 font-medium uppercase tracking-wider text-sm mb-2">
-            Time Complexity
-          </h3>
-          <div className="text-4xl font-bold text-gray-800">
-            {timeComplexity || (
-              <span className="text-gray-300 text-2xl">-</span>
-            )}
-          </div>
-          {timeComplexity && (
-            <p className="text-xs text-green-600 mt-2 font-medium">
-              Linear Time
-            </p>
-          )}
-        </div>
+        <ComplexityCard
+          title="Time Complexity"
+          complexity={timeComplexity}
+          loading={loading}
+          reason={timeReason}
+        />
 
-        {/* Space Complexity Box */}
-        <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm flex flex-col items-center justify-center min-h-[150px]">
-          <h3 className="text-gray-500 font-medium uppercase tracking-wider text-sm mb-2">
-            Space Complexity
-          </h3>
-          <div className="text-4xl font-bold text-gray-800">
-            {spaceComplexity || (
-              <span className="text-gray-300 text-2xl">-</span>
-            )}
-          </div>
-          {spaceComplexity && (
-            <p className="text-xs text-blue-600 mt-2 font-medium">
-              Constant Space
-            </p>
-          )}
-        </div>
+        <ComplexityCard
+          title="Space Complexity"
+          complexity={spaceComplexity}
+          loading={loading}
+          // reason={spaceReason} // You can uncomment this when you add Space Logic later
+        />
       </div>
     </div>
   )
