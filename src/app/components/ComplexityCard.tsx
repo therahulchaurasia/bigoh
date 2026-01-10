@@ -12,7 +12,7 @@ const ComplexityCard = ({ title, complexity, loading, reason }: ComplexityCardPr
   const details = complexity ? getComplexityDetails(complexity) : null
 
   return (
-    <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm flex flex-col items-center justify-center min-h-[180px] transition-all duration-300">
+    <div className="bg-white p-6 rounded-lg border border-gray-200 shadow-sm flex flex-col items-center justify-center min-h-45 transition-all duration-300">
       <h3 className="text-gray-500 font-medium uppercase tracking-wider text-sm mb-4">
         {title}
       </h3>
